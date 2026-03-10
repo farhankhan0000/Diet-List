@@ -34,8 +34,8 @@ async def delete_diet(food_name : str):
             return
         
 @app.put("/diet/update/{food_name}")
-async def update_diet(food_name : str, food = Body()):
+async def update_diet(food_name : str, updated_food = Body()):
     for i in range(len(my_diet)):
         if my_diet[i].get("Food").casefold() == food_name.casefold():
-            my_diet[i] = food
+            my_diet[i] = updated_food
             return my_diet[i]
