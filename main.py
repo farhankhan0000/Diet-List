@@ -1,7 +1,7 @@
-from fastapi import FastAPI , Body, Path
+from fastapi import FastAPI , Body, Path, HTTPException
 from pydantic import BaseModel, Field
 from typing import Optional
-
+from starlette import status
 class Diet():
     Food_id : int
     Food : str
@@ -10,7 +10,7 @@ class Diet():
     Protein : str
     Fat : str
 
-    def __Init__(self, Food_id, Food, Amount, Calories, Protein, Fat):
+    def __init__(self, Food_id, Food, Amount, Calories, Protein, Fat):
         self.Food_id = Food_id
         self.Food = Food
         self.Amount = Amount
@@ -29,11 +29,11 @@ app = FastAPI()
 
 class food_request(BaseModel):
     Food_id : Optional[int] = Field(None, description= "optional id")
-    Food : str = Field(min_length= 3, max_length= 200)
-    Amount : str = Field(min_length= 8, max_length= 100)
-    Calories : str = Field(min_length= 10, max_length= 100)
-    Protein : str = Field(min_length= 7, max_length= 100)
-    Fat : str = Field(min_length= 7, max_length= 100)
+    Food : str = Field(min_length= 2, max_length= 200)
+    Amount : str = Field(min_length= 2, max_length= 100)
+    Calories : str = Field(min_length= 2, max_length= 100)
+    Protein : str = Field(min_length= 2, max_length= 100)
+    Fat : str = Field(min_length= 2, max_length= 100)
 
     model_config = {
         "json_schema_extra":{
@@ -49,34 +49,46 @@ class food_request(BaseModel):
 
 
 
-@app.get("/diet")
+@app.get("/diet", status_code=status.HTTP_200_OK)
 async def get_diet():
     return my_diet
 
-@app.get("/diet/{food_name}")
-async def get_diet(food_name : str = Field(min_length= 3, max_length= 200)):
+@app.get("/diet/{food_name}", status_code=status.HTTP_200_OK)
+async def get_diet(food_name : str = Path(min_length= 3, max_length= 200)):
     for items in my_diet:
-        if items.get("Food").casefold() == food_name.casefold():
+        if items.Food.casefold() == food_name.casefold():
             return items
-        
-@app.post("/diet/")
-async def create_diet(food : food_request):
-    my_diet.append(food)
-    return food
+    
+    raise HTTPException(status_code= 404, detail="Not Found")
 
-@app.delete("/diet/{food_name}")
-async def delete_diet(food_name : str = Field(min_length= 3, max_length= 100)):
+@app.post("/diet/", status_code=status.HTTP_201_CREATED)
+async def create_diet(food : food_request):
+    new_food = Diet(**food.model_dump())
+    print(type(new_food))
+    my_diet.append(get_id(new_food))
+    
+
+@app.delete("/diet/{food_name}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_diet(food_name : str = Path(min_length= 3, max_length= 100)):
+    diet_changed = False
     for items in my_diet:
-        if items.get("Food").casefold() == food_name.casefold():
+        if items.Food.casefold() == food_name.casefold():
             my_diet.remove(items)
+            diet_changed = True
             return
+    if not diet_changed:    
+        raise HTTPException(status_code=404, detail="Item not found")
         
-@app.put("/diet/update/{food_name}")
-async def update_diet(food_name : str = Field(min_length= 3, max_length= 200), updated_food = Body()):
+@app.put("/diet/update/{food_name}", status_code=status.HTTP_204_NO_CONTENT)
+async def update_diet(food_name : str = Path(min_length= 3, max_length= 200), updated_food = Body()):
+    diet_changed = False
     for i in range(len(my_diet)):
         if my_diet[i].get("Food").casefold() == food_name.casefold():
             my_diet[i] = updated_food
+            diet_changed = True
             return my_diet[i]
+    if not diet_changed:   
+        raise HTTPException(status_code=404, detail="Item not found")
         
 def get_id(diet: Diet):
     if len(my_diet) > 0:
